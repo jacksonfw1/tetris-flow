@@ -316,7 +316,7 @@
   }
   function onMessage(m) {
     if (!m || typeof m !== 'object') return;
-    if (m.type === 'ping') { post({ type: 'pong', t: m.t, g: FT.epochNow() }); return; }
+    if (m.type === 'ping') { post({ type: 'pong', t: m.t, g: FT.epochNow(), s: statusObj() }); return; }
     if (m.type !== 'cmd') return;
     switch (m.cmd) {
       case 'sync': sendBulk(m.after || {}); break;
@@ -475,11 +475,12 @@
   let lastT = performance.now();
   function frame(t) { const dt = Math.min(Math.max(t - lastT, 0), 250); lastT = t; update(dt); draw(); requestAnimationFrame(frame); }
   requestAnimationFrame(frame);
-  setInterval(() => post({ type: 'status', s: {
+  function statusObj() { return {
     phase, paused, goWait, countdown: Math.round(countdown), level, grav: FT.gravityMs(level), score, lines, gameOvers,
     playMs: Math.round(playMs), focused: document.hasFocus(), fullscreen: !!document.fullscreenElement, logCount: logRows.length,
     sched: { active: sched.active, idx: sched.idx, n: sched.segments.length, left: sched.active ? Math.max(0, Math.round((sched.segments[sched.idx].dur * 1000 - sched.segT) / 1000)) : 0, loop: sched.loop },
-    autoSpeedUp: settings.autoSpeedUp, code, version: FT.VERSION } }), 250);
+    autoSpeedUp: settings.autoSpeedUp, code, version: FT.VERSION, visibility: document.visibilityState }; }
+  setInterval(() => post({ type: 'status', s: statusObj() }), 250);
   log('window_loaded', { window_id: WIN_ID, app_version: FT.VERSION, restored_rows: logRows.length, user_agent: navigator.userAgent.replace(/[;=]/g, ' ') });
   logGeometry();
   startPeer();

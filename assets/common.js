@@ -2,7 +2,7 @@
 /* Shared helpers for the participant game page and the experimenter control page. */
 
 const FT = {
-  VERSION: '2.0.0',
+  VERSION: '2.0.1',
   MAX_LEVEL: 15,
   // Prefix for PeerJS IDs on the shared public broker, so our session codes can't collide with other apps.
   PEER_PREFIX: 'luc-flowtetris-v2-',

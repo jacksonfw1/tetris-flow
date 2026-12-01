@@ -8,10 +8,11 @@
   let status = null, statusAt = 0, randomMeta = '';
 
   /* ================= networking ================= */
-  let peer = null, conn = null, wantCode = '', connStartedAt = 0, connOpenedAt = 0, lastErr = '';
+  let peer = null, conn = null, wantCode = '', connStartedAt = 0, connOpenedAt = 0, lastErr = '', lastSeen = 0, reconnects = 0;
   const rtts = []; let offset = null, route = 'unknown', lastReport = 0;
 
-  function linkUp() { return !!(conn && conn.open && Date.now() - statusAt < 2500); }
+  // Link is 'up' if ANY message (status, event or ping reply) arrived recently.
+  function linkUp() { return !!(conn && conn.open && Date.now() - lastSeen < 6000); }
   function send(msg) { if (!conn || !conn.open) return false; try { conn.send(msg); return true; } catch (e) { return false; } }
   const cmd = (name, extra = {}) => {
     if (!send(Object.assign({ type: 'cmd', cmd: name }, extra))) { alert('Not connected to the game. The command was not sent.'); return false; }
@@ -27,9 +28,9 @@
     }
     if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} return; }
     if (!peer.open) return;
-    // Link considered dead if no status message for 5s.
-    if (conn && conn.open && Date.now() - statusAt > 5000 && Date.now() - connOpenedAt > 5000) { try { conn.close(); } catch (e) {} conn = null; }
-    if (!conn || (!conn.open && Date.now() - connStartedAt > 8000)) connect();
+    // Only rebuild the link after 20s of total silence; short gaps are normal (e.g. a busy or backgrounded tab).
+    if (conn && conn.open && Date.now() - lastSeen > 20000 && Date.now() - connOpenedAt > 20000) { try { conn.close(); } catch (e) {} conn = null; }
+    if (!conn || (!conn.open && Date.now() - connStartedAt > 10000)) connect();
   }
   function connect() {
     if (conn) { try { conn.close(); } catch (e) {} }
@@ -38,7 +39,8 @@
     conn = c;
     c.on('open', () => {
       if (conn !== c) return;
-      connOpenedAt = Date.now(); statusAt = Date.now(); lastErr = '';
+      if (connOpenedAt) reconnects++;
+      connOpenedAt = Date.now(); lastSeen = Date.now(); lastErr = '';
       send({ type: 'cmd', cmd: 'settings', settings: currentSettings() });
       send({ type: 'cmd', cmd: 'sync', after: Object.assign({}, contig) });
       setTimeout(() => detectRoute(c), 1500);
@@ -48,7 +50,7 @@
     c.on('error', () => { if (conn === c) conn = null; });
   }
   setInterval(tick, 2000);
-  setInterval(() => { if (conn && conn.open) send({ type: 'ping', t: FT.epochNow() }); }, 2000);
+  setInterval(() => { if (conn && conn.open) send({ type: 'ping', t: FT.epochNow() }); }, 1000);
   setInterval(() => { if (conn && conn.open) detectRoute(conn); }, 15000);
   async function detectRoute(c) {
     try {
@@ -67,10 +69,12 @@
   }
   function onMessage(m) {
     if (!m || typeof m !== 'object') return;
+    lastSeen = Date.now();
     if (m.type === 'event') addRow(m.row);
     else if (m.type === 'bulk') m.rows.forEach(addRow);
     else if (m.type === 'status') { status = m.s; statusAt = Date.now(); }
     else if (m.type === 'pong') {
+      if (m.s) { status = m.s; statusAt = Date.now(); }
       const now = FT.epochNow(), rtt = now - m.t; rtts.push(rtt); if (rtts.length > 15) rtts.shift();
       offset = m.g - (m.t + rtt / 2);
       if (Date.now() - lastReport > 30000) {
@@ -225,7 +229,7 @@
 
     const r = median(rtts);
     $('link').innerHTML = !wantCode ? 'Not connected.'
-      : up ? `<span class="good">Connected</span> · route: ${route} · round trip: ${r == null ? '…' : r.toFixed(0) + ' ms'}`
+      : up ? `<span class="good">Connected</span> · route: ${route} · round trip: ${r == null ? '…' : r.toFixed(0) + ' ms'} · reconnects: ${reconnects}`
       : `<span class="warn">Not connected</span>. Retrying every few seconds…` +
         (lastErr === 'peer-unavailable' ? '<br>No game found with that code. Check the code, and that the game page is open.' :
          lastErr ? `<br>Last error: ${lastErr}` : '');
@@ -243,6 +247,7 @@
         `Score: ${s.score} &nbsp; Lines: ${s.lines} &nbsp; Game overs: ${s.gameOvers}<br>` +
         `Participant keyboard: ${s.focused ? '<span class="good">game has focus ✓</span>' : '<span class="warn">⚠ game window does NOT have keyboard focus</span>'}<br>` +
         `Full screen: ${s.fullscreen ? '<span class="good">yes</span>' : '<span class="warn">no</span> (click inside the game, or use kiosk mode)'}<br>` +
+        (s.visibility === 'hidden' ? `<span class="warn">⚠ Game page is hidden (background tab or minimized). The browser pauses the game while it's hidden.</span><br>` : '') +
         `Events on participant computer: ${s.logCount} · received here: ${rows.length}${missing > 0 ? ' (catching up…)' : ''}`;
     }
     const tail = rows.slice(-40).map(x => `${new Date(x.wall).toLocaleTimeString()}  ${x.phase.padEnd(8)} ${x.event.padEnd(20)} ${x.details}`).join('\n');
