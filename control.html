@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Tetris: Experimenter Control</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f4f4f4; color: #222; font-size: 14px; }
+  header { background: #222; color: #eee; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  #connBadge { font-size: 13px; padding: 4px 10px; border-radius: 4px; background: #555; }
+  #connBadge.ok { background: #2e6b3a; } #connBadge.bad { background: #8a2d2d; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; padding: 12px; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px 14px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font-size: 14px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0; }
+  label.inline { display: inline-flex; margin: 0 10px; }
+  input[type=number], input[type=text], select { width: 130px; padding: 4px 6px; font-size: 14px; }
+  #code { text-transform: uppercase; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .1em; }
+  table input[type=number] { width: 80px; }
+  button { padding: 6px 12px; font-size: 14px; margin: 4px 4px 4px 0; cursor: pointer; border: 1px solid #999; background: #fafafa; border-radius: 4px; }
+  button:hover { background: #eee; }
+  button.primary { background: #2b4f7a; color: #fff; border-color: #2b4f7a; }
+  button.danger { background: #8a2d2d; color: #fff; border-color: #8a2d2d; }
+  .hint { color: #777; font-size: 12px; margin: 6px 0; }
+  #levelBtns { display: flex; flex-wrap: wrap; gap: 6px; }
+  #levelBtns button { width: 92px; margin: 0; }
+  #levelBtns button.active { background: #2b4f7a; color: #fff; }
+  #status, #link { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.7; }
+  .warn { color: #a12; font-weight: bold; } .good { color: #2e6b3a; }
+  #tail { background: #111; color: #ccc; font-size: 12px; padding: 8px; height: 220px; overflow: auto; margin: 6px 0; white-space: pre; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  table { border-collapse: collapse; margin-bottom: 6px; }
+  td, th { padding: 2px 8px 2px 0; text-align: left; font-size: 13px; }
+  details { margin-top: 10px; } summary { cursor: pointer; font-weight: 600; }
+  #recover { display: none; background: #fff6d6; border: 1px solid #e0c060; padding: 8px 12px; margin: 12px 12px 0; border-radius: 6px; }
+</style>
+</head>
+<body>
+  <header><h1>Flow Tetris: Experimenter Control</h1><div id="connBadge">Not connected</div></header>
+  <div id="recover"></div>
+  <div class="grid">
+
+    <section>
+      <h2>1. Connect to game</h2>
+      <label>Session code <input id="code" type="text" maxlength="8" placeholder="from game screen"></label>
+      <button id="connectBtn" class="primary">Connect</button>
+      <button id="disconnectBtn">Disconnect</button>
+      <div id="link">Not connected.</div>
+      <p class="hint">Open the game page on the participant's computer. It shows a 6-character code until you connect. If the link drops, this page reconnects automatically, and the game keeps running and logging in the meantime.</p>
+    </section>
+
+    <section>
+      <h2>2. Participant</h2>
+      <label>Participant ID <input id="pid" type="text" placeholder="e.g. P01"></label>
+      <label>Session piece seed <input id="seed" type="number" value="1001"></label>
+      <p class="hint">Keep this seed the same for every participant so everyone gets the identical piece sequence.</p>
+    </section>
+
+    <section>
+      <h2>3. Practice round</h2>
+      <label>Speed level <input id="pLevel" type="number" min="1" max="15" value="3"></label>
+      <label>Duration (sec, 0 = until ended) <input id="pDur" type="number" min="0" value="120"></label>
+      <label>Practice seed <input id="pSeed" type="number" value="9999"></label>
+      <button id="startPractice">Start practice</button>
+      <button id="endPractice">End practice</button>
+      <p class="hint">The practice seed differs from the session seed so participants don't rehearse the real sequence.</p>
+    </section>
+
+    <section>
+      <h2>4. Session</h2>
+      <label>Speed control at start
+        <select id="speedMode"><option value="manual">Manual</option><option value="schedule">Run schedule (6)</option></select></label>
+      <label>Starting level (manual) <input id="startLevel" type="number" min="1" max="15" value="5"></label>
+      <button id="startSession" class="primary">Start session</button>
+      <button id="pause">Pause</button>
+      <button id="resume">Resume</button>
+      <button id="stop" class="danger">Stop &amp; export</button>
+      <p class="hint">Sessions run until you stop them. A 3-second countdown precedes play.</p>
+    </section>
+
+    <section class="wide">
+      <h2>5. Live speed (manual control)</h2>
+      <div id="levelBtns"></div>
+      <p class="hint">Clicking a level applies it immediately and takes over from any running schedule. Values are ms per row of fall (lower = faster).</p>
+    </section>
+
+    <section class="wide">
+      <h2>6. Speed schedule</h2>
+      <table id="schedTable"><thead><tr><th>#</th><th>Level</th><th>Seconds</th><th></th></tr></thead><tbody></tbody></table>
+      <button id="addSeg">+ Add segment</button>
+      <label class="inline"><input type="checkbox" id="loop"> Loop when finished</label>
+      <button id="runSched">Run schedule now (from segment 1)</button>
+      <span id="schedTotal" class="hint"></span>
+      <p class="hint">The schedule runs on the participant's computer, so network hiccups don't affect its timing. Schedule time only counts during active play: it stops during pauses and game-over pop-ups. When a non-looping schedule ends, the last level holds.</p>
+      <details>
+        <summary>Generate a randomized schedule…</summary>
+        <label>Min level <input id="rMinL" type="number" min="1" max="15" value="2"></label>
+        <label>Max level <input id="rMaxL" type="number" min="1" max="15" value="12"></label>
+        <label>Min segment length (sec) <input id="rMinS" type="number" min="5" value="60"></label>
+        <label>Max segment length (sec) <input id="rMaxS" type="number" min="5" value="180"></label>
+        <label>Number of segments <input id="rCount" type="number" min="1" value="6"></label>
+        <label>Randomizer seed <input id="rSeed" type="number" value="42"></label>
+        <label>No same level twice in a row <input id="rNoRep" type="checkbox" checked></label>
+        <button id="genRand">Generate → fill schedule</button>
+        <p class="hint">Same seed + settings = same schedule, so it's reproducible. The generated schedule is shown above and can be edited before running.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2>7. Game settings (apply live)</h2>
+      <label>Standard Tetris speed-up <input id="autoSpeed" type="checkbox"></label>
+      <label>…lines per level-up <input id="lpl" type="number" min="1" value="10"></label>
+      <label>On game over
+        <select id="goMode"><option value="continue">Clear &amp; continue instantly</option><option value="popup">Pause + pop-up with button</option></select></label>
+      <label>Reset score on game over <input id="resetScore" type="checkbox"></label>
+      <label>Next-piece position
+        <select id="nextPos"><option value="above">Above board</option><option value="right">Right of board (standard)</option></select></label>
+      <label>Photodiode sync marker <input id="markerOpt" type="checkbox"></label>
+      <p class="hint">The photodiode marker is a 50px square in the bottom-left corner of the participant screen that flashes white on sync events and speed changes. Leave it off unless you tape a light sensor there.</p>
+    </section>
+
+    <section>
+      <h2>8. Sync markers</h2>
+      <label>Label <input id="syncLabel" type="text" value="sync"></label>
+      <button id="syncBtn">Send sync marker</button>
+      <p class="hint">Logs a "sync_marker" event on the participant computer (and flashes the photodiode square if enabled). Press it when you start the EEG, GSR and eye-tracker recordings, and drop a marker in those systems at the same moment.</p>
+    </section>
+
+    <section class="wide">
+      <h2>Live status</h2>
+      <div id="status">No game connected.</div>
+      <h2 style="margin-top:12px">Recent events</h2>
+      <div id="tail"></div>
+      <button id="exportBtn" class="primary">Export CSV</button>
+      <button id="exportRemote">Also save a copy on participant computer</button>
+      <button id="newPid">Clear log for new participant</button>
+      <span id="logInfo" class="hint"></span>
+    </section>
+  </div>
+  <script src="assets/vendor/peerjs.min.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/control.js"></script>
+</body>
+</html>

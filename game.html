@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tetris</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  #cv { display: block; }
+  #popup { position: absolute; transform: translate(-50%, -50%); display: none;
+           background: #111; border: 1px solid #555; color: #bbb; padding: 22px 30px; text-align: center;
+           font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #popup div { margin-bottom: 16px; font-size: 18px; }
+  #popup button { background: #222; color: #ddd; border: 1px solid #777; padding: 10px 26px; font-size: 16px;
+                  font-family: inherit; cursor: pointer; }
+  #popup button:hover { background: #333; }
+  #marker { position: fixed; left: 0; bottom: 0; width: 50px; height: 50px; background: #000; display: none; }
+</style>
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <div id="popup"><div>Board full</div><button id="popupBtn">Continue</button></div>
+  <div id="marker"></div>
+  <script src="assets/vendor/peerjs.min.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

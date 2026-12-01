@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Tetris</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f4f4f4; color: #222; }
+  main { max-width: 640px; margin: 60px auto; padding: 0 20px; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  p { color: #555; line-height: 1.5; }
+  a.card { display: block; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 18px 20px; margin: 14px 0;
+           text-decoration: none; color: #222; }
+  a.card:hover { border-color: #2b4f7a; }
+  a.card b { font-size: 17px; display: block; margin-bottom: 4px; }
+  a.card span { color: #666; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Flow Tetris</h1>
+  <p>Research tool for the flow-state study (UX &amp; Biometrics, Loyola University Chicago).</p>
+  <a class="card" id="gameLink" href="game.html"><b>Participant computer →</b><span>Opens the game. It shows a session code until the experimenter connects.</span></a>
+  <a class="card" id="ctlLink" href="control.html"><b>Experimenter computer →</b><span>Opens the control panel. Enter the code from the participant screen.</span></a>
+  <p style="font-size:13px">Setup instructions and data dictionary: see README in the repository.</p>
+</main>
+<script>
+  // Carry any query options (e.g. a self-hosted broker) through to both pages.
+  if (location.search) { gameLink.href += location.search; ctlLink.href += location.search; }
+</script>
+</body>
+</html>
